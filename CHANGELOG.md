@@ -1,5 +1,22 @@
 # @xpayeg/react
 
+## 4.0.0
+
+### Major Changes
+
+- [#989](https://github.com/xpayeg/xpay/pull/989) [`38df3f6`](https://github.com/xpayeg/xpay/commit/38df3f638cbea57c2fea7d1009031bfceee1d778) Thanks [@Elmosh](https://github.com/Elmosh)! - Amounts are now in the currency you priced in. `CheckoutSession.currency` is that currency, and `amountTotal`, `amountSubtotal`, line items, `totalDetails` and `fees` are all in it. Before, they were in the currency the card is charged in.
+
+  When the card is charged in another currency, `presentmentDetails` now says what it is charged: `{ presentmentAmount, presentmentCurrency, exchangeRate }`. It used to hold the price instead. Line items no longer carry `presentmentDetails`.
+
+  New: `total` is the total ready to show (`{ amount: "$12.00", minorUnitsAmount: 1200, currency: "USD" }`), and `chargedTotal` is what the card is charged, present only when converted (`"EGP 600.00"`; `total` then reads `"USD 12.00"`). Both are formatted in the checkout's language with the currency's own decimals.
+
+  To upgrade: show `total.amount` (or `amountTotal` in `currency`) wherever you read `presentmentDetails.amountTotal` before. Apple Pay keeps charging the converted amount.
+
+### Patch Changes
+
+- Updated dependencies [[`38df3f6`](https://github.com/xpayeg/xpay/commit/38df3f638cbea57c2fea7d1009031bfceee1d778)]:
+  - @xpayeg/sdk@4.0.0
+
 ## 3.3.0
 
 ### Minor Changes

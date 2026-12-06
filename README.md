@@ -113,7 +113,7 @@ function CheckoutForm() {
     return <div className="text-red-500">Failed to load: {checkoutState.error.message}</div>;
   }
 
-  const { currency, amountTotal, lineItems, confirm, applyPromotionCode } = checkoutState.checkout;
+  const { total, lineItems, confirm, applyPromotionCode } = checkoutState.checkout;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,15 +132,11 @@ function CheckoutForm() {
 
   return (
     <form onSubmit={handleSubmit}>
-      <p className="text-lg font-semibold">
-        Total: {currency} {(amountTotal / 100).toFixed(2)}
-      </p>
+      <p className="text-lg font-semibold">Total: {total?.amount}</p>
 
       <PaymentElement />
 
-      <button type="submit">
-        Pay {currency} {(amountTotal / 100).toFixed(2)}
-      </button>
+      <button type="submit">Pay {total?.amount}</button>
     </form>
   );
 }
@@ -176,7 +172,9 @@ function CheckoutPage() {
 
 ### Displaying Session Data
 
-The `checkout` object on the success state contains all session data. Read `amountTotal`, `currency`, `paymentMethods`, and `merchantName` directly — no separate `sessionData` accessor needed. Show the customer the price they see: `presentmentDetails` when the price is shown in another currency than the one charged, else `amountTotal` and `currency`. Amounts are in the currency's smallest unit, so format them with that currency's decimals (three for KWD), never by dividing by 100.
+The `checkout` object on the success state contains all session data. Read `total`, `paymentMethods`, and `merchantName` directly — no separate `sessionData` accessor needed.
+
+Every amount is in `currency`, the currency you priced in, in its smallest unit. `total.amount` is the total already formatted to show (`"$12.00"`). When the card is charged in another currency, `chargedTotal.amount` shows what it is charged (`"EGP 600.00"`) and `presentmentDetails` gives the raw amount and rate; next to it, `total` names its currency too (`"USD 12.00"`).
 
 ```tsx
 function OrderSummary() {
@@ -187,21 +185,16 @@ function OrderSummary() {
 
   const { checkout } = checkoutState;
 
-  // The price as the customer sees it: the shown currency when it differs from the charged one.
-  const shown = checkout.presentmentDetails ?? {
-    amountTotal: checkout.amountTotal ?? 0,
-    currency: checkout.currency,
-  };
-  const format = new Intl.NumberFormat("en", { style: "currency", currency: shown.currency });
-  const decimals = format.resolvedOptions().maximumFractionDigits ?? 2;
-
   return (
     <div>
       {/* Merchant name */}
       <h2>{checkout.merchantName}</h2>
 
-      {/* Amount in the customer's currency, with that currency's decimals */}
-      <p className="text-2xl font-bold">{format.format(shown.amountTotal / 10 ** decimals)}</p>
+      {/* The total, and what the card is charged when it differs */}
+      <p className="text-2xl font-bold">{checkout.total?.amount}</p>
+      {checkout.chargedTotal && (
+        <p className="text-sm text-gray-500">Charged as {checkout.chargedTotal.amount}</p>
+      )}
 
       {/* Available payment methods */}
       <p className="text-sm text-gray-500">
@@ -219,22 +212,25 @@ function OrderSummary() {
 
 **Session fields on `checkout`:**
 
-| Field                     | Type                  | Description                                                                                    |
-| ------------------------- | --------------------- | ---------------------------------------------------------------------------------------------- |
-| `checkout.id`             | `string`              | Session ID                                                                                     |
-| `checkout.amountSubtotal` | `number`              | Subtotal before discounts/fees (smallest unit)                                                 |
-| `checkout.amountTotal`    | `number`              | Total amount in the currency's smallest unit                                                   |
-| `checkout.currency`       | `string`              | ISO 4217 currency code                                                                         |
-| `checkout.merchantName`   | `string`              | Merchant display name                                                                          |
-| `checkout.livemode`       | `boolean`             | Whether this is a live mode session                                                            |
-| `checkout.expiresAt`      | `string`              | Session expiration timestamp                                                                   |
-| `checkout.status`         | `SessionStatus`       | Disjoint union: `{type: "open"}` \| `{type: "expired"}` \| `{type: "complete", paymentStatus}` |
-| `checkout.canConfirm`     | `boolean`             | Whether the session is ready for confirmation                                                  |
-| `checkout.paymentMethods` | `PaymentMethodInfo[]` | Available payment methods                                                                      |
-| `checkout.lineItems`      | `LineItem[]`          | Line items with product name, quantity, amount                                                 |
-| `checkout.totalDetails`   | `TotalDetails`        | Amounts breakdown (discount, shipping, tax, fees)                                              |
-| `checkout.fees`           | `Fees`                | Fee breakdown (when feesPassThrough enabled)                                                   |
-| `checkout.discounts`      | `Discount[]`          | Applied discounts                                                                              |
+| Field                         | Type                  | Description                                                                                    |
+| ----------------------------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| `checkout.id`                 | `string`              | Session ID                                                                                     |
+| `checkout.amountSubtotal`     | `number`              | Subtotal before discounts/fees (smallest unit)                                                 |
+| `checkout.amountTotal`        | `number`              | Total in the smallest unit of `currency`                                                       |
+| `checkout.currency`           | `string`              | Currency you priced in (ISO 4217)                                                              |
+| `checkout.total`              | `CheckoutAmount`      | The total, formatted to show: `{ amount: "$12.00", minorUnitsAmount: 1200, currency: "USD" }`  |
+| `checkout.chargedTotal`       | `CheckoutAmount`      | What the card is charged, formatted; only when converted                                       |
+| `checkout.presentmentDetails` | `PresentmentDetails`  | `{ presentmentAmount, presentmentCurrency, exchangeRate }`; only when converted                |
+| `checkout.merchantName`       | `string`              | Merchant display name                                                                          |
+| `checkout.livemode`           | `boolean`             | Whether this is a live mode session                                                            |
+| `checkout.expiresAt`          | `string`              | Session expiration timestamp                                                                   |
+| `checkout.status`             | `SessionStatus`       | Disjoint union: `{type: "open"}` \| `{type: "expired"}` \| `{type: "complete", paymentStatus}` |
+| `checkout.canConfirm`         | `boolean`             | Whether the session is ready for confirmation                                                  |
+| `checkout.paymentMethods`     | `PaymentMethodInfo[]` | Available payment methods                                                                      |
+| `checkout.lineItems`          | `LineItem[]`          | Line items with product name, quantity, amount                                                 |
+| `checkout.totalDetails`       | `TotalDetails`        | Amounts breakdown (discount, shipping, tax, fees)                                              |
+| `checkout.fees`               | `Fees`                | Fee breakdown (when feesPassThrough enabled)                                                   |
+| `checkout.discounts`          | `Discount[]`          | Applied discounts                                                                              |
 
 ### Updating the Session (Promo Codes, Quantities)
 
@@ -295,13 +291,11 @@ function CheckoutWithPromo() {
       ))}
 
       {/* Total updates reactively */}
-      <p>
-        Total: {checkout.currency} {(checkout.amountTotal / 100).toFixed(2)}
-      </p>
+      <p>Total: {checkout.total?.amount}</p>
 
-      {/* Fee breakdown (when feesPassThrough enabled) */}
+      {/* Fee breakdown (when feesPassThrough enabled); money() is defined in the success page example */}
       {checkout.totalDetails?.amountPlatformFee && (
-        <p>Processing Fee: {(checkout.totalDetails.amountPlatformFee / 100).toFixed(2)}</p>
+        <p>Processing Fee: {money(checkout.totalDetails.amountPlatformFee, checkout.currency)}</p>
       )}
 
       <PaymentElement />
@@ -439,6 +433,12 @@ app.get("/api/order-status", async (req, res) => {
 **React success page:**
 
 ```tsx
+// Amounts are integers in the currency's smallest unit (2 decimals for most, 3 for KWD).
+const money = (minor: number, currency: string) => {
+  const format = new Intl.NumberFormat("en", { style: "currency", currency });
+  return format.format(minor / 10 ** format.resolvedOptions().maximumFractionDigits);
+};
+
 function SuccessPage() {
   const [session, setSession] = useState(null);
   const sessionId = new URLSearchParams(window.location.search).get("session_id");
@@ -455,9 +455,7 @@ function SuccessPage() {
     <div>
       <h1>Payment {session.paymentStatus === "paid" ? "Confirmed" : "Processing"}</h1>
 
-      <p>
-        Order Total: {session.currency} {(session.amountTotal / 100).toFixed(2)}
-      </p>
+      <p>Order Total: {money(session.amountTotal, session.currency)}</p>
 
       {session.lineItems?.map((item) => (
         <p key={item.id}>
@@ -469,26 +467,26 @@ function SuccessPage() {
       {session.totalDetails && (
         <dl>
           <dt>Subtotal</dt>
-          <dd>{(session.amountSubtotal / 100).toFixed(2)}</dd>
+          <dd>{money(session.amountSubtotal, session.currency)}</dd>
 
           {session.totalDetails.amountDiscount !== 0 && (
             <>
               <dt>Discount</dt>
-              <dd>-{(session.totalDetails.amountDiscount / 100).toFixed(2)}</dd>
+              <dd>-{money(session.totalDetails.amountDiscount, session.currency)}</dd>
             </>
           )}
 
           {session.totalDetails.amountPlatformFee && (
             <>
               <dt>Processing Fee</dt>
-              <dd>{(session.totalDetails.amountPlatformFee / 100).toFixed(2)}</dd>
+              <dd>{money(session.totalDetails.amountPlatformFee, session.currency)}</dd>
             </>
           )}
 
           {session.totalDetails.amountCollectedVat && (
             <>
               <dt>VAT</dt>
-              <dd>{(session.totalDetails.amountCollectedVat / 100).toFixed(2)}</dd>
+              <dd>{money(session.totalDetails.amountCollectedVat, session.currency)}</dd>
             </>
           )}
         </dl>
@@ -505,8 +503,9 @@ function SuccessPage() {
 | `session.status`                          | `'open' \| 'complete' \| 'expired'` | Session status                                 |
 | `session.paymentStatus`                   | `'unpaid' \| 'paid'`                | Payment status                                 |
 | `session.amountSubtotal`                  | `number`                            | Subtotal before discounts/fees (smallest unit) |
-| `session.amountTotal`                     | `number`                            | Total amount charged (smallest unit)           |
-| `session.currency`                        | `string`                            | Currency code (e.g., `'EGP'`)                  |
+| `session.amountTotal`                     | `number`                            | Total in the price currency (smallest unit)    |
+| `session.currency`                        | `string`                            | Currency you priced in (e.g., `'USD'`)         |
+| `session.presentmentDetails`              | `object \| null`                    | What the card was charged, if converted        |
 | `session.lineItems`                       | `Array`                             | Line items with product name, quantity, amount |
 | `session.totalDetails.amountDiscount`     | `number`                            | Discount amount                                |
 | `session.totalDetails.amountShipping`     | `number`                            | Shipping amount                                |
@@ -589,8 +588,10 @@ After narrowing to `type: "success"`, the `checkout` object contains all session
 | ---------------- | --------------------- | ------------------------------------------------------------------------------ |
 | `id`             | `string`              | Session ID                                                                     |
 | `amountSubtotal` | `number`              | Subtotal before discounts/fees                                                 |
-| `amountTotal`    | `number`              | Total amount (smallest unit)                                                   |
-| `currency`       | `string`              | Currency code                                                                  |
+| `amountTotal`    | `number`              | Total in the smallest unit of `currency`                                       |
+| `currency`       | `string`              | Currency you priced in                                                         |
+| `total`          | `CheckoutAmount`      | The total, formatted to show (`"$12.00"`)                                      |
+| `chargedTotal`   | `CheckoutAmount`      | What the card is charged, formatted; only when converted                       |
 | `merchantName`   | `string`              | Merchant display name                                                          |
 | `livemode`       | `boolean`             | Whether live mode                                                              |
 | `expiresAt`      | `string`              | Session expiration                                                             |
