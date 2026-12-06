@@ -34,7 +34,7 @@ app.post("/api/create-checkout", async (req, res) => {
       lineItems: [
         {
           priceData: {
-            unitAmount: 50000, // Amount in smallest unit (500.00 EGP = 50000 piasters)
+            unitAmount: 50000, // 500.00 EGP, in the currency's smallest unit
             currency: "EGP",
             productData: {
               name: "Premium Plan",
@@ -176,7 +176,7 @@ function CheckoutPage() {
 
 ### Displaying Session Data
 
-The `checkout` object on the success state contains all session data. Read `amountTotal`, `currency`, `paymentMethods`, and `merchantName` directly — no separate `sessionData` accessor needed.
+The `checkout` object on the success state contains all session data. Read `amountTotal`, `currency`, `paymentMethods`, and `merchantName` directly — no separate `sessionData` accessor needed. Show the customer the price they see: `presentmentDetails` when the price is shown in another currency than the one charged, else `amountTotal` and `currency`. Amounts are in the currency's smallest unit, so format them with that currency's decimals (three for KWD), never by dividing by 100.
 
 ```tsx
 function OrderSummary() {
@@ -187,15 +187,21 @@ function OrderSummary() {
 
   const { checkout } = checkoutState;
 
+  // The price as the customer sees it: the shown currency when it differs from the charged one.
+  const shown = checkout.presentmentDetails ?? {
+    amountTotal: checkout.amountTotal ?? 0,
+    currency: checkout.currency,
+  };
+  const format = new Intl.NumberFormat("en", { style: "currency", currency: shown.currency });
+  const decimals = format.resolvedOptions().maximumFractionDigits ?? 2;
+
   return (
     <div>
       {/* Merchant name */}
       <h2>{checkout.merchantName}</h2>
 
-      {/* Amount and currency from session */}
-      <p className="text-2xl font-bold">
-        {checkout.currency} {(checkout.amountTotal / 100).toFixed(2)}
-      </p>
+      {/* Amount in the customer's currency, with that currency's decimals */}
+      <p className="text-2xl font-bold">{format.format(shown.amountTotal / 10 ** decimals)}</p>
 
       {/* Available payment methods */}
       <p className="text-sm text-gray-500">
@@ -217,7 +223,7 @@ function OrderSummary() {
 | ------------------------- | --------------------- | ---------------------------------------------------------------------------------------------- |
 | `checkout.id`             | `string`              | Session ID                                                                                     |
 | `checkout.amountSubtotal` | `number`              | Subtotal before discounts/fees (smallest unit)                                                 |
-| `checkout.amountTotal`    | `number`              | Total amount in smallest currency unit (piasters)                                              |
+| `checkout.amountTotal`    | `number`              | Total amount in the currency's smallest unit                                                   |
 | `checkout.currency`       | `string`              | ISO 4217 currency code                                                                         |
 | `checkout.merchantName`   | `string`              | Merchant display name                                                                          |
 | `checkout.livemode`       | `boolean`             | Whether this is a live mode session                                                            |

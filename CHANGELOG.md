@@ -1,5 +1,25 @@
 # @xpayeg/react
 
+## 3.3.0
+
+### Minor Changes
+
+- [#912](https://github.com/xpayeg/xpay/pull/912) [`5d4d73a`](https://github.com/xpayeg/xpay/commit/5d4d73aae2d588905464b0688650d7aa76cc621f) Thanks [@Elmosh](https://github.com/Elmosh)! - Multi-currency. `CheckoutSession.currency` is now always present: it is the currency the customer's card is charged in. When the price is shown in another currency, `presentmentDetails` holds what the customer sees; read amounts presentment-first, as before. TypeScript users: `currency` is no longer optional.
+
+  Apple Pay shows the card networks and country your account takes for that payment's currency, instead of a fixed list. A wallet whose details can't be confirmed for the payment is not offered.
+
+  A deferred Payment Element can be mounted with any currency your account accepts. Payment method limits are shown in the currency you mounted with, also when your account charges the card in another currency.
+
+  `presentmentDetails` no longer carries `exchangeRateId`, an internal record id. Use `exchangeRate` for the locked rate.
+
+### Patch Changes
+
+- [#912](https://github.com/xpayeg/xpay/pull/912) [`5d4d73a`](https://github.com/xpayeg/xpay/commit/5d4d73aae2d588905464b0688650d7aa76cc621f) Thanks [@Elmosh](https://github.com/Elmosh)! - When the price is shown in one currency and charged in another, the Payment Element now tells the customer what they will be charged ("You'll be charged EGP 708.10."). A deferred element names the charge currency until your server creates the session.
+
+  Drop-in checkout: `onReady` now receives the full `CheckoutSession` (including `presentmentDetails`), as its type always said, and `onConfirmed` and `onComplete` fire once per payment.
+
+  Amounts in the drop-in, the Payment Element and the wallet continuation name their currency (`USD 10.00`), never a bare symbol such as `$`.
+
 ## 3.2.0
 
 No changes in this release.
