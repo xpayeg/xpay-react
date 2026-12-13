@@ -1,5 +1,15 @@
 # @xpayeg/react
 
+## 4.1.0
+
+### Minor Changes
+
+- [#1043](https://github.com/xpayeg/xpay/pull/1043) [`59cd830`](https://github.com/xpayeg/xpay/commit/59cd830db54995b763ff378f6904e137f7d961e5) Thanks [@Elmosh](https://github.com/Elmosh)! - Capture later. A deferred Payment Element takes `captureMethod: "manual"` (`xpay.elements({ mode: "payment", amount, currency, captureMethod: "manual" })`) and then shows only payment methods that can authorise now and capture later. Create the session with the same capture method: if it differs, `confirmPayment()` fails with `parameter_invalid` naming `captureMethod` and nothing is charged.
+
+  `CheckoutSession.paymentIntent` (`{ id, status, amount }`) and the drop-in's `onComplete` result carry the session's payment intent. When the card was authorised to be captured later, the session completes with `paymentStatus: "unpaid"` and `paymentIntent.status: "requires_capture"`: fulfil on that status and capture the payment on your server. After a partial approval, `paymentIntent.amount` is what the customer's bank approved.
+
+  The drop-in's `onComplete` result now carries `status: "succeeded"`, as its type always said.
+
 ## 4.0.0
 
 ### Major Changes
